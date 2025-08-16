@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Split-Flap Clock — Corrected</title>
+<style>
+  :root{
+    --h: clamp(64px, 12vw, 170px);   /* digit height */
+    --gap: clamp(6px, 1.2vw, 16px);  /* spacing between tiles */
+    --r: 14px;                      /* corner radius */
+    --bg: #0b1020;
+    --frame: #0e1426;
+    --face: #141c33;
+    --face2:#10182c;
+    --seam:#0a1226;
+    --lip: #070b18;
+    --ink: #e9eefc;
+    --glow: rgba(0,0,0,.55);
+    --accent:#3b82f6;
+    --speed: 520ms;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; display:grid; place-items:center; background:
+    radial-gradient(1200px 800px at 70% -10%, rgba(59,130,246,.12), transparent 60%),
+    radial-gradient(900px 600px at 20% 110%, rgba(59,130,246,.10), transparent 60%),
+    var(--bg); color:var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco,
+      Consolas, "Liberation Mono","Courier New", monospace; letter-spacing:.02em;
+  }
+  .wrap{display:flex; align-items:center; gap: var(--gap); padding: clamp(12px,2vw,26px);
+    border-radius: 24px; background: linear-gradient(180deg,#0a0f1f, #0b1224);
+    box-shadow: 0 20px 60px var(--glow), inset 0 0 0 1px rgba(255,255,255,.035);
+  }
+
+  .tile{
+    position:relative; width: calc(var(--h) * .72); height: var(--h);
+    perspective: 1000px;
+    border-radius: calc(var(--r) + 6px);
+    background: linear-gradient(180deg, var(--lip), #0c1224);
+    box-shadow: 0 12px 30px var(--glow), inset 0 0 0 1px rgba(255,255,255,.04);
+    overflow: hidden;
+  }
+  .tile::after{
+    content:""; position:absolute; left:0; right:0; top:50%; height:2px; transform:translateY(-1px);
+    background: linear-gradient(90deg, transparent, var(--seam), transparent);
+    z-index:3; pointer-events:none;
+  }
+
+  .half{
+    position:absolute; left:6px; right:6px; top: 6px; height:calc(50% - 1px);
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden; border-radius: var(--r) var(--r) 0 0;
+    background: radial-gradient(120% 180% at 50% -30%, rgba(255,255,255,.07), transparent 55%), var(--face);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.5);
+    font-weight:700;
+  }
+  .half.bottom{
+    top:calc(50% + 1px); border-radius: 0 0 var(--r) var(--r);
+    background: radial-gradient(120% 180% at 50% 130%, rgba(255,255,255,.05), transparent 50%), var(--face2);
+    box-shadow: inset 0 1px 0 rgba(0,0,0,.65);
+  }
+
+  /* --- Deterministic glyph positioning --- */
+  /* Draw the digit at full tile height, then slide to expose halves */
+  .val{
+    display:block;
+    text-decoration:none;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;                /* avoid browser-specific baselines */
+    font-size: calc(var(--h) * .86);   /* large so it clips cleanly */
+    /* Create a virtual box as tall as the whole tile, then slide it */
+    transform: translateY(0);       /* default — will be overridden below */
+  }
+
+  /* --- CORRECTED VALUES --- */
+  /* These values shift the number glyph up so the correct half is shown */
+  .half.top .val,
+  .fold .val{       /* show top half */
+    transform: translateY(calc(0.25 * var(--h)));
+  }
+  .half.bottom .val,
+  .unfold .val{       /* show bottom half */
+    transform: translateY(calc(-0.25 * var(--h)));
+  }
+
+  .fold, .unfold{
+    position:absolute; left:6px; right:6px; height:calc(50% - 1px);
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden; backface-visibility:hidden; transform-style:preserve-3d; z-index:4;
+  }
+  .fold{
+    top:6px; transform-origin: 50% 100%;
+    background: radial-gradient(120% 180% at 50% -30%, rgba(255,255,255,.07), transparent 55%), var(--face);
+    border-top-left-radius: var(--r); border-top-right-radius: var(--r);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.5);
+  }
+  .unfold{
+    top:calc(50% + 1px); transform-origin: 50% 0%;
+    background: radial-gradient(120% 180% at 50% 130%, rgba(255,255,255,.05), transparent 50%), var(--face2);
+    border-bottom-left-radius: var(--r); border-bottom-right-radius: var(--r);
+    box-shadow: inset 0 1px 0 rgba(0,0,0,.65);
+    transform: rotateX(90deg);
+  }
+
+  @keyframes foldAnim{ from{ transform: rotateX(0deg);} to{ transform: rotateX(-90deg);} }
+  @keyframes unfoldAnim{ from{ transform: rotateX(90deg);} to{ transform: rotateX(0deg);} }
+  .fold.animate{ animation: foldAnim var(--speed) cubic-bezier(.2,.55,.2,1) forwards; }
+  .unfold.animate{ animation: unfoldAnim var(--speed) cubic-bezier(.2,.55,.2,1) forwards; }
+
+  .sep{
+    width: clamp(14px, 2vw, 22px); height: var(--h); display:grid; place-items:center;
+    margin: 0 var(--gap);
+  }
+  .dots{ width: 8px; height: 70%; display:flex; flex-direction:column; justify-content:space-evenly; align-items:center}
+  .dot{ width: 100%; aspect-ratio: 1 / 1; border-radius: 50%;
+        background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+  .sep.on .dot{ background: var(--accent); box-shadow: 0 0 16px rgba(59,130,246,.6), inset 0 0 0 1px rgba(255,255,255,.22); }
+
+  @media (prefers-reduced-motion: reduce){
+    :root{ --speed: 1ms; }
+    .fold.animate,.unfold.animate{ animation-duration:1ms; }
+  }
+
+  .clock{ display:flex; align-items:center; gap: var(--gap); }
+  .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(1px,1px,1px,1px); white-space:nowrap; }
+  .badge{ position:fixed; bottom:10px; right:12px; opacity:.6; font-size:.8rem }
+</style>
+</head>
+<body>
+  <div class="wrap" aria-label="Split-flap digital clock">
+    <div class="clock" id="clock" aria-live="polite">
+      <!-- tiles injected by JS -->
+    </div>
+  </div>
+  <span class="badge">Local time</span>
+
+<script>
+/* Split-flap clock — no dependencies, works offline */
+(function(){
+  const clock = document.getElementById('clock');
+
+  const makeTile = () => {
+    const t = document.createElement('div');
+    t.className = 'tile';
+    t.innerHTML = `
+      <div class="half top"><span class="val">0</span></div>
+      <div class="half bottom"><span class="val">0</span></div>
+    `;
+    return t;
+  };
+
+  const makeSep = () => {
+    const s = document.createElement('div');
+    s.className = 'sep on'; // start lit
+    s.innerHTML = `<div class="dots"><div class="dot"></div><div class="dot"></div></div>`;
+    return s;
+  };
+
+  // Build HH:MM:SS -> 2 tiles + sep + 2 tiles + sep + 2 tiles
+  const tiles = [];
+  for(let i=0;i<2;i++) tiles.push(makeTile());
+  const sep1 = makeSep();
+  for(let i=0;i<2;i++) tiles.push(makeTile());
+  const sep2 = makeSep();
+  for(let i=0;i<2;i++) tiles.push(makeTile());
+
+  // Mount DOM
+  clock.append(
+    tiles[0], tiles[1], sep1, tiles[2], tiles[3], sep2, tiles[4], tiles[5]
+  );
+
+  // Digit controller for one tile
+  function Digit(tile){
+    this.tile = tile;
+    this.top = tile.querySelector('.half.top .val');
+    this.bot = tile.querySelector('.half.bottom .val');
+    this.value = null;
+    this.flipping = false;
+    this.pending = null;
+  }
+  Digit.prototype.setInstant = function(v){
+    this.value = v;
+    this.top.textContent = v;
+    this.bot.textContent = v;
+  };
+  
+  // THIS IS THE FULLY CORRECTED FUNCTION
+  Digit.prototype.flipTo = function(v){
+    if(v === this.value) return;
+    if(this.flipping){ this.pending = v; return; }
+    this.flipping = true;
+
+    const oldV = this.value ?? v; // first run guard
+    
+    // Set the new value on BOTH static halves *before* the animation.
+    this.top.textContent = v;
+    this.bot.textContent = v;
+    
+    // The top flap that folds down shows the OLD value.
+    const fold = document.createElement('div');
+    fold.className = 'fold';
+    fold.innerHTML = `<span class="val">${oldV}</span>`;
+    
+    // The bottom flap that unfolds shows the NEW value.
+    const unfold = document.createElement('div');
+    unfold.className = 'unfold';
+    unfold.innerHTML = `<span class="val">${v}</span>`;
+
+    this.tile.appendChild(fold);
+    this.tile.appendChild(unfold);
+
+    // Start animations on next frame
+    requestAnimationFrame(()=>{
+      fold.classList.add('animate');
+      unfold.classList.add('animate');
+    });
+
+    let done = 0;
+    const finish = () => {
+      if(++done < 2) return;
+      
+      // The visual update is already complete.
+      // Just commit the new value to the object's state.
+      this.value = v;
+
+      // Cleanup animation elements
+      fold.remove();
+      unfold.remove();
+      this.flipping = false;
+
+      // Handle any pending changes that came in during the animation
+      if(this.pending != null && this.pending !== this.value){
+        const next = this.pending; this.pending = null;
+        this.flipTo(next);
+      }
+    };
+    fold.addEventListener('animationend', finish, {once:true});
+    unfold.addEventListener('animationend', finish, {once:true});
+  };
+
+  const digits = tiles.map(t => new Digit(t));
+
+  // Format HHMMSS as array of chars
+  const getParts = () => {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2,'0');
+    const mm = String(d.getMinutes()).padStart(2,'0');
+    const ss = String(d.getSeconds()).padStart(2,'0');
+    return [...hh, ...mm, ...ss];
+  };
+
+  // Initialize without animation
+  const init = () => {
+    const parts = getParts();
+    digits.forEach((d,i)=>d.setInstant(parts[i]));
+    sepToggle(true);
+  };
+
+  const sepToggle = (on) => {
+    (on? sep1.classList.add.bind(sep1.classList,'on')
+        : sep1.classList.remove.bind(sep1.classList,'on'))();
+    (on? sep2.classList.add.bind(sep2.classList,'on')
+        : sep2.classList.remove.bind(sep2.classList,'on'))();
+  };
+
+  // Tick aligned to the top of each second for accuracy
+  const tick = () => {
+    const parts = getParts();
+    digits.forEach((d,i)=> d.flipTo(parts[i]));
+    // Blink separators each second
+    sepToggle((new Date()).getSeconds() % 2 === 0);
+
+    const now = Date.now();
+    const next = 1000 - (now % 1000) + 2; // slight cushion
+    setTimeout(tick, next);
+  };
+
+  init();
+  // Start after aligning to next exact second boundary
+  const startDelay = 1000 - (Date.now() % 1000);
+  setTimeout(tick, startDelay);
+
+  // Keep focusability minimal but accessible
+  clock.setAttribute('role','timer');
+  clock.insertAdjacentHTML('beforeend',
+    `<span class="sr" aria-hidden="true">Split-flap clock showing local time HH:MM:SS</span>`);
+})();
+</script>
+</body>
+</html>
